@@ -61,7 +61,9 @@ fn check_auth(headers: &HeaderMap) -> Result<(), Response> {
     if auth.is_empty() {
         return Err((
             StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({"ok": false, "code": "MISSING_API_KEY", "error": "Missing key"})),
+            Json(
+                serde_json::json!({"ok": false, "code": "MISSING_API_KEY", "error": "Missing key"}),
+            ),
         )
             .into_response());
     }
@@ -246,7 +248,8 @@ async fn mock_cdn(State(st): State<Arc<MockState>>, headers: HeaderMap) -> Respo
 async fn client_auth_quota_search_resolve_and_rate_limit_errors() {
     let (base, _) = spawn_mock_server().await;
 
-    let bad = VeloxClient::with_config(VeloxConfig::new("vx_live_wrong_key").with_base_url(&base)).unwrap();
+    let bad = VeloxClient::with_config(VeloxConfig::new("vx_live_wrong_key").with_base_url(&base))
+        .unwrap();
     let err = bad.quota().await.unwrap_err();
     assert!(matches!(err, VeloxError::InvalidApiKey(_)));
 
@@ -261,10 +264,19 @@ async fn client_auth_quota_search_resolve_and_rate_limit_errors() {
     assert_eq!(sr.results[0].id, "kIft-LUHHVA");
 
     let res = client.resolve("NJAv_7lHUIU").await.unwrap();
-    assert_eq!(res.best_video.as_ref().unwrap().resolution.as_deref(), Some("1920x1080"));
+    assert_eq!(
+        res.best_video.as_ref().unwrap().resolution.as_deref(),
+        Some("1920x1080")
+    );
 
     let rl_err = client.resolve("rate_limit_me").await.unwrap_err();
-    assert!(matches!(rl_err, VeloxError::RateLimited { retry_after_sec: 3, .. }));
+    assert!(matches!(
+        rl_err,
+        VeloxError::RateLimited {
+            retry_after_sec: 3,
+            ..
+        }
+    ));
 }
 
 #[tokio::test]

@@ -4,16 +4,25 @@ use velox_client::{DownloadOptions, VeloxClient};
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let api_key = std::env::var("VELOX_API_KEY").expect("Set VELOX_API_KEY=vx_live_...");
-    let query = std::env::args().nth(1).unwrap_or_else(|| "espresso".to_string());
+    let query = std::env::args()
+        .nth(1)
+        .unwrap_or_else(|| "espresso".to_string());
 
     let client = VeloxClient::new(api_key)?;
     let info = client.resolve(&query).await?;
-    println!("Resolved: {} — {} ({}s)", info.title, info.artist, info.duration);
+    println!(
+        "Resolved: {} — {} ({}s)",
+        info.title, info.artist, info.duration
+    );
     if let Some(ref a) = info.best_audio {
         println!("Best Audio: {} ({} bytes)", a.quality, a.size.unwrap_or(0));
     }
     if let Some(ref v) = info.best_video {
-        println!("Best Video: {} ({})", v.quality, v.resolution.as_deref().unwrap_or("-"));
+        println!(
+            "Best Video: {} ({})",
+            v.quality,
+            v.resolution.as_deref().unwrap_or("-")
+        );
     }
     println!("DASH MPD: {}", info.stream.dash);
 

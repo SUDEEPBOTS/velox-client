@@ -1,5 +1,5 @@
-use std::sync::Arc;
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 
 pub const DEFAULT_BASE_URL: &str = "https://velox.yukiapi.site";
 pub const DEFAULT_CHUNK_BYTES: usize = 4 * 1024 * 1024;
@@ -188,7 +188,7 @@ pub type ProgressCallback = Arc<dyn Fn(DownloadProgress) + Send + Sync>;
 pub struct DownloadOptions {
     pub workers: Option<usize>,
     pub chunk_size_bytes: Option<usize>,
-    /// When true, streams through Velox edge proxy (`proxy_url`) instead of direct CDN `url`.
+    /// When true, streams through Velox stream proxy (`proxy_url`) instead of direct CDN `url`.
     pub use_proxy: bool,
     pub on_progress: Option<ProgressCallback>,
 }

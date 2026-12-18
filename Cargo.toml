@@ -3,10 +3,10 @@ name = "velox-client"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-description = "Ultra-fast async Rust SDK and multi-worker parallel Range downloader for the Velox Media API (4K/1080p DASH, Opus/M4A, regional edge resolution)."
+description = "Official async Rust SDK for the Velox Media API."
 repository = "https://github.com/SUDEEPBOTS/velox-client"
 homepage = "https://velox.yukiapi.site"
-keywords = ["youtube", "music", "downloader", "async", "streaming"]
+keywords = ["velox", "media", "audio", "async", "sdk"]
 categories = ["api-bindings", "asynchronous", "multimedia"]
 
 [dependencies]

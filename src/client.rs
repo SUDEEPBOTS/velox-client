@@ -10,8 +10,8 @@ use crate::downloader::{
 };
 use crate::error::VeloxError;
 use crate::types::{
-    DownloadOptions, DownloadReport, QuotaResponse, ResolveOptions, ResolveResponse, SearchResponse,
-    VeloxConfig,
+    DownloadOptions, DownloadReport, QuotaResponse, ResolveOptions, ResolveResponse,
+    SearchResponse, VeloxConfig,
 };
 
 /// High-speed async HTTP/2 client for the Velox Media API (`https://velox.yukiapi.site`).
@@ -122,13 +122,16 @@ impl VeloxClient {
 
     fn looks_like_id_or_url(input: &str) -> bool {
         let s = input.trim();
-        let is_id = s.len() == 11 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+        let is_id = s.len() == 11
+            && s.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
         is_id || s.starts_with("http://") || s.starts_with("https://")
     }
 
     /// Resolve a YouTube URL, 11-char video ID, or song search query.
     pub async fn resolve(&self, input: &str) -> Result<ResolveResponse, VeloxError> {
-        self.resolve_with_options(input, ResolveOptions::default()).await
+        self.resolve_with_options(input, ResolveOptions::default())
+            .await
     }
 
     /// Resolve with explicit cache, region (`gl`), and format options.
@@ -137,7 +140,11 @@ impl VeloxClient {
         input: &str,
         opts: ResolveOptions,
     ) -> Result<ResolveResponse, VeloxError> {
-        let param = if Self::looks_like_id_or_url(input) { "v" } else { "q" };
+        let param = if Self::looks_like_id_or_url(input) {
+            "v"
+        } else {
+            "q"
+        };
         let mut url = format!(
             "{}/api/resolve?{param}={}",
             self.config.base_url,
@@ -182,7 +189,11 @@ impl VeloxClient {
     }
 
     /// Fetch the MPEG-DASH `.mpd` manifest XML for adaptive video+audio players.
-    pub async fn dash_manifest(&self, video_id: &str, gl: Option<&str>) -> Result<String, VeloxError> {
+    pub async fn dash_manifest(
+        &self,
+        video_id: &str,
+        gl: Option<&str>,
+    ) -> Result<String, VeloxError> {
         let mut url = format!(
             "{}/api/dash/{}.mpd",
             self.config.base_url,
@@ -215,7 +226,8 @@ impl VeloxClient {
         let auth = url
             .starts_with(&self.config.base_url)
             .then_some(self.config.api_key.as_str());
-        let (bytes, _) = fetch_range_chunk(&self.http, url, 0, bytes_len.saturating_sub(1), auth).await?;
+        let (bytes, _) =
+            fetch_range_chunk(&self.http, url, 0, bytes_len.saturating_sub(1), auth).await?;
         Ok(bytes)
     }
 
@@ -289,7 +301,8 @@ impl VeloxClient {
             &audio.proxy_url,
             output_path.as_ref(),
             opts.workers.unwrap_or(self.config.workers),
-            opts.chunk_size_bytes.unwrap_or(self.config.chunk_size_bytes),
+            opts.chunk_size_bytes
+                .unwrap_or(self.config.chunk_size_bytes),
             opts.use_proxy,
             opts.on_progress,
         )
@@ -313,7 +326,8 @@ impl VeloxClient {
             &video.proxy_url,
             output_path.as_ref(),
             opts.workers.unwrap_or(self.config.workers),
-            opts.chunk_size_bytes.unwrap_or(self.config.chunk_size_bytes),
+            opts.chunk_size_bytes
+                .unwrap_or(self.config.chunk_size_bytes),
             opts.use_proxy,
             opts.on_progress,
         )
@@ -359,7 +373,9 @@ impl VeloxClient {
 
         let out_ref = output_path.as_ref();
         let workers = opts.workers.unwrap_or(self.config.workers);
-        let chunk_sz = opts.chunk_size_bytes.unwrap_or(self.config.chunk_size_bytes);
+        let chunk_sz = opts
+            .chunk_size_bytes
+            .unwrap_or(self.config.chunk_size_bytes);
 
         if video.has_audio {
             return self

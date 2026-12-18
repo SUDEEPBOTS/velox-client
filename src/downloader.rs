@@ -53,7 +53,11 @@ pub async fn probe_content_length(
         range_req = range_req.header(AUTHORIZATION, format!("Bearer {tok}"));
     }
     if let Ok(resp) = range_req.send().await {
-        if let Some(cr) = resp.headers().get(CONTENT_RANGE).and_then(|v| v.to_str().ok()) {
+        if let Some(cr) = resp
+            .headers()
+            .get(CONTENT_RANGE)
+            .and_then(|v| v.to_str().ok())
+        {
             if let Some(total) = parse_total_from_content_range(cr) {
                 return Some(total);
             }
@@ -116,12 +120,7 @@ async fn fetch_range_with_retry(
     )))
 }
 
-fn emit_progress(
-    cb: Option<&ProgressCallback>,
-    downloaded: u64,
-    total: u64,
-    started: Instant,
-) {
+fn emit_progress(cb: Option<&ProgressCallback>, downloaded: u64, total: u64, started: Instant) {
     if let Some(f) = cb {
         let elapsed_secs = started.elapsed().as_secs_f64().max(0.001);
         let speed_bps = (downloaded as f64 / elapsed_secs) as u64;
@@ -152,7 +151,9 @@ fn write_at_offset(
     data: &[u8],
 ) -> Result<(), std::io::Error> {
     use std::io::{Seek, SeekFrom, Write};
-    let mut guard = file.lock().map_err(|_| std::io::Error::other("file lock poisoned"))?;
+    let mut guard = file
+        .lock()
+        .map_err(|_| std::io::Error::other("file lock poisoned"))?;
     guard.seek(SeekFrom::Start(offset))?;
     guard.write_all(data)
 }
@@ -205,7 +206,12 @@ pub async fn download_to_file_parallel(
             let data = chunk?;
             file.write_all(&data).await?;
             downloaded += data.len() as u64;
-            emit_progress(on_progress.as_ref(), downloaded, known_total.unwrap_or(downloaded), started);
+            emit_progress(
+                on_progress.as_ref(),
+                downloaded,
+                known_total.unwrap_or(downloaded),
+                started,
+            );
         }
         file.flush().await?;
         return Ok(DownloadReport {
@@ -248,7 +254,8 @@ pub async fn download_to_file_parallel(
 
         set.spawn(async move {
             let _permit = permit;
-            let bytes = fetch_range_with_retry(&c_http, &c_url, start, end, c_auth.as_deref()).await?;
+            let bytes =
+                fetch_range_with_retry(&c_http, &c_url, start, end, c_auth.as_deref()).await?;
             let len = bytes.len() as u64;
             let w_file = Arc::clone(&c_file);
             tokio::task::spawn_blocking(move || write_at_offset(&w_file, start, &bytes))
@@ -305,7 +312,10 @@ pub async fn download_to_bytes_parallel(
         }
         let resp = req.send().await?;
         if !resp.status().is_success() {
-            return Err(VeloxError::DownloadFailed(format!("HTTP {}", resp.status())));
+            return Err(VeloxError::DownloadFailed(format!(
+                "HTTP {}",
+                resp.status()
+            )));
         }
         return Ok(resp.bytes().await?.to_vec());
     }
@@ -329,7 +339,8 @@ pub async fn download_to_bytes_parallel(
         let chunk_idx = idx;
         set.spawn(async move {
             let _permit = permit;
-            let bytes = fetch_range_with_retry(&c_http, &c_url, start, end, c_auth.as_deref()).await?;
+            let bytes =
+                fetch_range_with_retry(&c_http, &c_url, start, end, c_auth.as_deref()).await?;
             Ok::<(usize, u64, Vec<u8>), VeloxError>((chunk_idx, start, bytes))
         });
         idx += 1;
@@ -337,8 +348,8 @@ pub async fn download_to_bytes_parallel(
     }
 
     while let Some(res) = set.join_next().await {
-        let (_idx, offset, bytes) = res
-            .map_err(|e| VeloxError::DownloadFailed(e.to_string()))??;
+        let (_idx, offset, bytes) =
+            res.map_err(|e| VeloxError::DownloadFailed(e.to_string()))??;
         let off = offset as usize;
         let end = (off + bytes.len()).min(out.len());
         out[off..end].copy_from_slice(&bytes[..end - off]);
@@ -362,7 +373,10 @@ pub async fn fetch_range_chunk(
     }
     let resp = req.send().await?;
     if !resp.status().is_success() && resp.status() != reqwest::StatusCode::PARTIAL_CONTENT {
-        return Err(VeloxError::DownloadFailed(format!("HTTP {}", resp.status())));
+        return Err(VeloxError::DownloadFailed(format!(
+            "HTTP {}",
+            resp.status()
+        )));
     }
     let hdrs = resp.headers().clone();
     let bytes = resp.bytes().await?.to_vec();

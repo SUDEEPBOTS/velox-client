@@ -1,19 +1,18 @@
 # velox-client
 
-Ultra-fast async **Rust SDK** and **multi-worker parallel HTTP Range downloader** for the **Velox Media API** (`https://velox.yukiapi.site`).
+Official async Rust SDK for the **Velox API** ([velox.yukiapi.site](https://velox.yukiapi.site)).
 
 ## Features
 
-- **Persistent HTTP/2 Connection Pooling (`reqwest` + `rustls` + `tokio`):** Reuses multiplexed TLS sockets with `TCP_NODELAY` and adaptive HTTP/2 flow-control windows.
-- **Zero-Delay Edge Key Auth:** Sends `Authorization: Bearer vx_live_...` backed by Cloudflare D1 + Edge isolate RAM cache (`~25ms` edge hit).
-- **Multi-Worker Parallel Range Engine:** Splits downloads into bounded chunks (default `6` parallel workers × `4 MB` chunks) and writes directly to file offsets (`pwrite`) — keeping memory usage bounded even for multi-gigabyte 4K streams.
-- **Concurrent HD Audio+Video Muxing:** `download_hd_muxed()` downloads `best_video` (4K/1080p) and `best_audio` (Opus/M4A) **simultaneously** and muxes via `ffmpeg`.
-- **MPEG-DASH Manifests:** Fetch adaptive `.mpd` manifests directly via `dash_manifest()`.
-- **Typed Error Handling & Auto-Backoff:** Clean `VeloxError` enum covering `MissingApiKey`, `InvalidApiKey`, `RateLimited { bucket, retry_after_sec }`, and `DownloadFailed`.
+- **Async Tokio Client:** Ergonomic, thread-safe `VeloxClient` built for bots, CLI tools, and backend services.
+- **Track Search & Resolution:** Search tracks and resolve audio/video metadata and stream links in one call.
+- **Media Downloads:** Download best audio, best video, DASH manifests, or muxed HD output with progress callbacks.
+- **Quota & Usage Inspection:** Check plan limits, tier details, and remaining quota programmatically.
+- **Typed Errors:** Structured `VeloxError` variants for authentication failures, rate limits, and network errors.
 
 ## Installation
 
-Add to your `Cargo.toml`:
+Add `velox-client` to your `Cargo.toml`:
 
 ```toml
 [dependencies]
@@ -24,7 +23,6 @@ tokio = { version = "1", features = ["full"] }
 ## Quick Start
 
 ```rust
-use std::sync::Arc;
 use velox_client::{DownloadOptions, VeloxClient};
 
 #[tokio::main]
@@ -32,23 +30,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let api_key = std::env::var("VELOX_API_KEY")?;
     let client = VeloxClient::new(api_key)?;
 
-    // 1. Resolve song or YouTube URL (auto-routes India callers to Mumbai gcr=in)
+    // Resolve a query or video ID
     let track = client.resolve("espresso").await?;
     println!("{} — {} ({}s)", track.title, track.artist, track.duration);
 
-    // 2. Parallel 6-worker download directly to disk
+    // Download best audio stream
     let report = client
-        .download_audio(
-            &track.id,
-            "./espresso.webm",
-            DownloadOptions {
-                workers: Some(6),
-                on_progress: Some(Arc::new(|p| {
-                    println!("{:.1}% ({} KB/s)", p.percent, p.speed_bps / 1024);
-                })),
-                ..Default::default()
-            },
-        )
+        .download_audio(&track.id, "./espresso.webm", DownloadOptions::default())
         .await?;
 
     println!("Saved {} bytes in {}ms", report.bytes_written, report.elapsed_ms);
@@ -56,13 +44,25 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Check Quota
+## Search & Quota
 
 ```rust
+let results = client.search("espresso", 5, false).await?;
+for item in results.results {
+    println!("{} ({}) — {}", item.title, item.duration, item.id);
+}
+
 let quota = client.quota().await?;
 println!("Tier: {:?}, Used: {:?}/{:?}", quota.tier, quota.request_count, quota.daily_limit);
 ```
 
+## Documentation
+
+- [Contributing Guide](CONTRIBUTING.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Security Policy](SECURITY.md)
+- [Changelog](CHANGELOG.md)
+
 ## License
 
-MIT
+Licensed under the [MIT License](LICENSE).
