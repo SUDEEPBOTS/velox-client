@@ -1,0 +1,7 @@
+target/
+Cargo.lock
+.env
+*.mp3
+*.m4a
+*.webm
+*.mp4

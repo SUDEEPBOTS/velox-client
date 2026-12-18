@@ -1,0 +1,22 @@
+[package]
+name = "velox-client"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Ultra-fast async Rust SDK and multi-worker parallel Range downloader for the Velox Media API (4K/1080p DASH, Opus/M4A, regional edge resolution)."
+repository = "https://github.com/SUDEEPBOTS/velox-client"
+homepage = "https://velox.yukiapi.site"
+keywords = ["youtube", "music", "downloader", "async", "streaming"]
+categories = ["api-bindings", "asynchronous", "multimedia"]
+
+[dependencies]
+futures-util = "0.3"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "http2", "stream"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "process", "rt-multi-thread", "sync", "time"] }
+urlencoding = "2"
+
+[dev-dependencies]
+axum = "0.7"
