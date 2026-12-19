@@ -268,7 +268,9 @@ impl VeloxClient {
             Err(VeloxError::DownloadFailed(ref msg))
                 if !proxy_url.is_empty()
                     && proxy_url != direct_url
-                    && (msg.contains("HTTP 403") || msg.contains("HTTP 410")) =>
+                    && (msg.contains("HTTP 401")
+                        || msg.contains("HTTP 403")
+                        || msg.contains("HTTP 410")) =>
             {
                 download_to_file_parallel(
                     &self.http,

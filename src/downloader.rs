@@ -41,8 +41,16 @@ fn effective_chunk_size(total: u64, requested_chunk: usize, workers: usize) -> u
     if workers <= 1 || total < 524_288 {
         return req;
     }
+    // Scale chunk size up for large video files (>16 MB) so a 250 MB 1080p stream
+    // doesn't fire ~500 tiny 512 KB Range requests (caps at 4 MB per chunk).
+    let scaled = if total > 16 * 1024 * 1024 {
+        let target_chunks = (workers as u64) * 8;
+        total.div_ceil(target_chunks).clamp(req, 4 * 1024 * 1024)
+    } else {
+        req
+    };
     let split = (total / workers as u64).max(262_144);
-    req.min(split).max(262_144)
+    scaled.min(split).max(262_144)
 }
 
 pub async fn probe_content_length(
@@ -128,7 +136,11 @@ async fn fetch_range_with_retry(
                     }
                 } else {
                     last_err = format!("HTTP {status}");
-                    if matches!(status.as_u16(), 401 | 403 | 404 | 410) {
+                    // 403/404/410 fail immediately so client.rs switches to proxy_url;
+                    // allow one retry on transient 401 before failing over.
+                    if matches!(status.as_u16(), 403 | 404 | 410)
+                        || (status.as_u16() == 401 && attempt >= 2)
+                    {
                         return Err(VeloxError::DownloadFailed(format!(
                             "chunk {start}-{end} failed: {last_err}"
                         )));
@@ -457,5 +469,9 @@ mod tests {
         let eff = effective_chunk_size(3_507_879, 4 * 1024 * 1024, 8);
         assert!(eff <= 524_288);
         assert!(eff >= 262_144);
+
+        // Large 250 MB video scales up toward 4 MB chunks instead of firing ~500 tiny 512 KB requests.
+        let vid_eff = effective_chunk_size(250 * 1024 * 1024, 512 * 1024, 8);
+        assert!(vid_eff >= 3 * 1024 * 1024 && vid_eff <= 4 * 1024 * 1024);
     }
 }
