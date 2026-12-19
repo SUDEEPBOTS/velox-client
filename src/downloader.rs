@@ -22,11 +22,37 @@ fn parse_total_from_content_range(cr: &str) -> Option<u64> {
     total_part.trim().parse::<u64>().ok().filter(|&n| n > 0)
 }
 
+fn parse_clen_from_url(url: &str) -> Option<u64> {
+    let query = url.split_once('?')?.1;
+    for pair in query.split('&') {
+        if let Some(val) = pair.strip_prefix("clen=") {
+            if let Ok(len) = val.parse::<u64>() {
+                if len > 0 {
+                    return Some(len);
+                }
+            }
+        }
+    }
+    None
+}
+
+fn effective_chunk_size(total: u64, requested_chunk: usize, workers: usize) -> u64 {
+    let req = requested_chunk.max(262_144) as u64;
+    if workers <= 1 || total < 524_288 {
+        return req;
+    }
+    let split = (total / workers as u64).max(262_144);
+    req.min(split).max(262_144)
+}
+
 pub async fn probe_content_length(
     http: &Client,
     url: &str,
     auth_bearer: Option<&str>,
 ) -> Option<u64> {
+    if let Some(clen) = parse_clen_from_url(url) {
+        return Some(clen);
+    }
     let mut head_req = http.head(url).header(USER_AGENT, BROWSER_UA);
     if let Some(tok) = auth_bearer {
         head_req = head_req.header(AUTHORIZATION, format!("Bearer {tok}"));
@@ -177,8 +203,10 @@ pub async fn download_to_file_parallel(
 
     let started = Instant::now();
     let workers = workers.clamp(1, 16);
-    let chunk_size = chunk_size.max(262_144) as u64;
     let total_opt = probe_content_length(http, url, auth_bearer).await;
+    let chunk_size = total_opt
+        .map(|t| effective_chunk_size(t, chunk_size, workers))
+        .unwrap_or_else(|| chunk_size.max(262_144) as u64);
 
     // Fallback single streaming pass for small or unknown-size responses
     if total_opt.is_none() || total_opt.is_some_and(|t| t <= chunk_size) || workers == 1 {
@@ -302,8 +330,10 @@ pub async fn download_to_bytes_parallel(
     auth_bearer: Option<&str>,
 ) -> Result<Vec<u8>, VeloxError> {
     let workers = workers.clamp(1, 16);
-    let chunk_size = chunk_size.max(262_144) as u64;
     let total_opt = probe_content_length(http, url, auth_bearer).await;
+    let chunk_size = total_opt
+        .map(|t| effective_chunk_size(t, chunk_size, workers))
+        .unwrap_or_else(|| chunk_size.max(262_144) as u64);
 
     if total_opt.is_none() || total_opt.is_some_and(|t| t <= chunk_size) || workers == 1 {
         let mut req = http.get(url).header(USER_AGENT, BROWSER_UA);
@@ -411,4 +441,21 @@ pub async fn mux_video_and_audio(
         )));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_clen_and_scales_chunk_size_for_parallel_audio() {
+        let u = "https://rr1---sn-a5mlrnll.googlevideo.com/videoplayback?itag=251&clen=3507879&dur=185.3";
+        assert_eq!(parse_clen_from_url(u), Some(3_507_879));
+        assert_eq!(parse_clen_from_url("https://example.com/a.webm"), None);
+
+        // Even if caller passes 4 MB chunk_size, 3.5 MB audio splits across parallel workers (~438 KB chunks).
+        let eff = effective_chunk_size(3_507_879, 4 * 1024 * 1024, 8);
+        assert!(eff <= 524_288);
+        assert!(eff >= 262_144);
+    }
 }

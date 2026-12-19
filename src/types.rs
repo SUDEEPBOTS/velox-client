@@ -2,8 +2,8 @@ use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
 pub const DEFAULT_BASE_URL: &str = "https://velox.yukiapi.site";
-pub const DEFAULT_CHUNK_BYTES: usize = 4 * 1024 * 1024;
-pub const DEFAULT_WORKERS: usize = 6;
+pub const DEFAULT_CHUNK_BYTES: usize = 512 * 1024;
+pub const DEFAULT_WORKERS: usize = 8;
 
 /// Client configuration for [`crate::VeloxClient`].
 #[derive(Debug, Clone)]
